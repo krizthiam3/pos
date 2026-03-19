@@ -5,7 +5,7 @@ import { Supplier } from '../models/supplier.model';
 
 @Injectable({ providedIn: 'root' })
 export class SupplierService {
-  private apiUrl = 'http://localhost:3000/api/suppliers';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/suppliers';
 
   constructor(private http: HttpClient) {}
 

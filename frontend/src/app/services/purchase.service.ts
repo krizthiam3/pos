@@ -5,7 +5,7 @@ import { Purchase, CreatePurchaseRequest } from '../models/purchase.model';
 
 @Injectable({ providedIn: 'root' })
 export class PurchaseService {
-  private apiUrl = 'http://localhost:3000/api/purchases';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/purchases';
 
   constructor(private http: HttpClient) {}
 

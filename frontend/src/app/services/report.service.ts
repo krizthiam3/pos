@@ -4,7 +4,7 @@ import { Observable, map } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class ReportService {
-  private apiUrl = 'http://localhost:3000/api/reports';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/reports';
 
   constructor(private http: HttpClient) {}
 

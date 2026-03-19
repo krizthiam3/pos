@@ -5,7 +5,7 @@ import { User, LoginRequest, LoginResponse } from '../models/user.model';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private apiUrl = 'http://localhost:3000/api/auth';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/auth';
   private tokenKey = 'pos_token';
   private userKey = 'pos_user';
 

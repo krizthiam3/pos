@@ -16,7 +16,7 @@ export interface InventoryMovement {
 
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
-  private apiUrl = 'http://localhost:3000/api/inventory';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/inventory';
 
   constructor(private http: HttpClient) {}
 

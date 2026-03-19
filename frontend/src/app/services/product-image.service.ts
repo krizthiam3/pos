@@ -5,7 +5,7 @@ import { ProductImage } from '../models/product.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProductImageService {
-  private apiUrl = 'http://localhost:3000/api/product-images';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/product-images';
 
   constructor(private http: HttpClient) {}
 

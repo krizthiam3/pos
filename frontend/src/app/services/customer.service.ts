@@ -5,7 +5,7 @@ import { Customer } from '../models/customer.model';
 
 @Injectable({ providedIn: 'root' })
 export class CustomerService {
-  private apiUrl = 'http://localhost:3000/api/customers';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/customers';
 
   constructor(private http: HttpClient) {}
 

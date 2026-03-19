@@ -176,10 +176,10 @@ interface CartItem {
               <label class="form-label fw-semibold mb-0" style="font-size: 0.85rem;">Efectivo recibido</label>
               <div class="input-group input-group-sm" style="width: 140px;">
                 <span class="input-group-text">$</span>
-                <input type="number" class="form-control" [(ngModel)]="cashReceived" min="0" step="100">
+                <input type="number" class="form-control" [(ngModel)]="cashReceived" (ngModelChange)="onCashReceivedChange($event)" min="0" step="100">
               </div>
             </div>
-            <div class="mt-1 text-end" *ngIf="cashReceived > 0">
+            <div class="mt-1 text-end" *ngIf="cashReceived && cashReceived > 0">
               <span class="fw-bold" [class.text-success]="getChange() >= 0" [class.text-danger]="getChange() < 0"
                     style="font-size: 1.1rem;">
                 Cambio: \$ {{ getChange() | number:'1.2-2' }}
@@ -528,11 +528,16 @@ export class PosComponent implements OnInit, AfterViewInit {
   }
 
   getTotal(): number {
-    return Math.max(0, this.getSubtotal() + this.getTotalTax() - (this.discount || 0));
+    return Math.max(0, this.getSubtotal() + this.getTotalTax() - (Number(this.discount) || 0));
+  }
+
+  onCashReceivedChange(value: any) {
+    this.cashReceived = Number(value) || 0;
+    this.cdr.detectChanges();
   }
 
   getChange(): number {
-    return (this.cashReceived || 0) - this.getTotal();
+    return (Number(this.cashReceived) || 0) - this.getTotal();
   }
 
   getPaymentLabel(method: string): string {
@@ -542,7 +547,10 @@ export class PosComponent implements OnInit, AfterViewInit {
 
   completeSale() {
     if (this.cart.length === 0) return;
-    if (this.paymentMethod === 'cash' && this.cashReceived > 0 && this.cashReceived < this.getTotal()) {
+    const cashReceivedNum = Number(this.cashReceived) || 0;
+    const discountNum = Number(this.discount) || 0;
+
+    if (this.paymentMethod === 'cash' && cashReceivedNum > 0 && cashReceivedNum < this.getTotal()) {
       this.saleError = 'El efectivo recibido es menor al total';
       return;
     }
@@ -556,9 +564,9 @@ export class PosComponent implements OnInit, AfterViewInit {
     this.saleService.create({
       customer_id: this.selectedCustomerId,
       payment_method: this.paymentMethod,
-      discount: this.discount || 0,
+      discount: discountNum,
       tax: tax,
-      cash_received: this.paymentMethod === 'cash' ? this.cashReceived : undefined,
+      cash_received: this.paymentMethod === 'cash' ? cashReceivedNum : undefined,
       items: this.cart.map(i => ({
         product_id: i.product_id,
         quantity: i.quantity,

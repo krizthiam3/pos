@@ -24,7 +24,7 @@ export interface CashMovement {
 
 @Injectable({ providedIn: 'root' })
 export class CashRegisterService {
-  private apiUrl = 'http://localhost:3000/api/cash-register';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/cash-register';
 
   constructor(private http: HttpClient) {}
 

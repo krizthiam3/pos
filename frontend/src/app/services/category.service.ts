@@ -5,7 +5,7 @@ import { Category } from '../models/product.model';
 
 @Injectable({ providedIn: 'root' })
 export class CategoryService {
-  private apiUrl = 'http://localhost:3000/api/categories';
+  private apiUrl = 'https://api-pos-webapp.azurewebsites.net/api/categories';
 
   constructor(private http: HttpClient) {}
 

@@ -1,87 +1,106 @@
-const pool = require('../config/database');
+const { sql, poolPromise } = require('../config/database');
 
 const CashRegisterModel = {
   async open(userId, initialAmount) {
-    const [result] = await pool.query(
-      'INSERT INTO cash_registers (user_id, opening_amount, status) VALUES (?, ?, ?)',
-      [userId, initialAmount, 'open']
-    );
-    return result.insertId;
+    const pool = await poolPromise;
+    const result = await pool.request()
+      .input('user_id', sql.Int, userId)
+      .input('opening_amount', sql.Decimal(10, 2), initialAmount)
+      .input('status', sql.NVarChar, 'open')
+      .query(`INSERT INTO cash_registers (user_id, opening_amount, status)
+              OUTPUT INSERTED.id
+              VALUES (@user_id, @opening_amount, @status)`);
+    return result.recordset[0].id;
   },
 
   async close(registerId, closingAmount) {
-    const [result] = await pool.query(
-      'UPDATE cash_registers SET closing_amount = ?, status = ?, closed_at = NOW() WHERE id = ?',
-      [closingAmount, 'closed', registerId]
-    );
-    return result.affectedRows;
+    const pool = await poolPromise;
+    const result = await pool.request()
+      .input('closing_amount', sql.Decimal(10, 2), closingAmount)
+      .input('status', sql.NVarChar, 'closed')
+      .input('id', sql.Int, registerId)
+      .query('UPDATE cash_registers SET closing_amount = @closing_amount, status = @status, closed_at = GETDATE() WHERE id = @id');
+    return result.rowsAffected[0];
   },
 
   async findOpen(userId) {
-    const [rows] = await pool.query(
-      'SELECT * FROM cash_registers WHERE user_id = ? AND status = ?',
-      [userId, 'open']
-    );
-    return rows[0] || null;
+    const pool = await poolPromise;
+    const result = await pool.request()
+      .input('user_id', sql.Int, userId)
+      .input('status', sql.NVarChar, 'open')
+      .query('SELECT * FROM cash_registers WHERE user_id = @user_id AND status = @status');
+    return result.recordset[0] || null;
   },
 
   async getMovements(registerId) {
-    const [rows] = await pool.query(
-      'SELECT * FROM cash_movements WHERE cash_register_id = ? ORDER BY created_at DESC',
-      [registerId]
-    );
-    return rows;
+    const pool = await poolPromise;
+    const result = await pool.request()
+      .input('cash_register_id', sql.Int, registerId)
+      .query('SELECT * FROM cash_movements WHERE cash_register_id = @cash_register_id ORDER BY created_at DESC');
+    return result.recordset;
   },
 
   async addMovement(movementData) {
+    const pool = await poolPromise;
     const { cash_register_id, type, amount, description, reference_type, reference_id } = movementData;
-    const [result] = await pool.query(
-      'INSERT INTO cash_movements (cash_register_id, type, amount, description, reference_type, reference_id) VALUES (?, ?, ?, ?, ?, ?)',
-      [cash_register_id, type, amount, description, reference_type || null, reference_id || null]
-    );
-    return result.insertId;
+    const result = await pool.request()
+      .input('cash_register_id', sql.Int, cash_register_id)
+      .input('type', sql.NVarChar, type)
+      .input('amount', sql.Decimal(10, 2), amount)
+      .input('description', sql.NVarChar, description)
+      .input('reference_type', sql.NVarChar, reference_type || null)
+      .input('reference_id', sql.Int, reference_id || null)
+      .query(`INSERT INTO cash_movements (cash_register_id, type, amount, description, reference_type, reference_id)
+              OUTPUT INSERTED.id
+              VALUES (@cash_register_id, @type, @amount, @description, @reference_type, @reference_id)`);
+    return result.recordset[0].id;
   },
 
   async getClosingSummary(registerId) {
+    const pool = await poolPromise;
+
     // Get register info
-    const [registerRows] = await pool.query('SELECT * FROM cash_registers WHERE id = ?', [registerId]);
-    if (registerRows.length === 0) {
+    const registerResult = await pool.request()
+      .input('id', sql.Int, registerId)
+      .query('SELECT * FROM cash_registers WHERE id = @id');
+    if (registerResult.recordset.length === 0) {
       throw new Error('Cash register not found');
     }
-    const register = registerRows[0];
+    const register = registerResult.recordset[0];
 
     // Get sales made during this register's open period, grouped by payment method
-    const [salesByMethod] = await pool.query(
-      `SELECT payment_method, COUNT(*) as count, COALESCE(SUM(total), 0) as total
-       FROM sales
-       WHERE user_id = ? AND status = 'completed'
-         AND created_at >= ?
-         AND (? IS NULL OR created_at <= ?)
-       GROUP BY payment_method`,
-      [register.user_id, register.created_at, register.closed_at, register.closed_at]
-    );
+    const salesByMethodResult = await pool.request()
+      .input('user_id', sql.Int, register.user_id)
+      .input('opened_at', sql.DateTime2, register.opened_at)
+      .input('closed_at', sql.DateTime2, register.closed_at)
+      .query(`SELECT payment_method, COUNT(*) as count, COALESCE(SUM(total), 0) as total
+              FROM sales
+              WHERE user_id = @user_id AND status = 'completed'
+                AND created_at >= @opened_at
+                AND (@closed_at IS NULL OR created_at <= @closed_at)
+              GROUP BY payment_method`);
 
     // Get total count of sales
-    const [salesCount] = await pool.query(
-      `SELECT COUNT(*) as total_sales
-       FROM sales
-       WHERE user_id = ? AND status = 'completed'
-         AND created_at >= ?
-         AND (? IS NULL OR created_at <= ?)`,
-      [register.user_id, register.created_at, register.closed_at, register.closed_at]
-    );
+    const salesCountResult = await pool.request()
+      .input('user_id', sql.Int, register.user_id)
+      .input('opened_at', sql.DateTime2, register.opened_at)
+      .input('closed_at', sql.DateTime2, register.closed_at)
+      .query(`SELECT COUNT(*) as total_sales
+              FROM sales
+              WHERE user_id = @user_id AND status = 'completed'
+                AND created_at >= @opened_at
+                AND (@closed_at IS NULL OR created_at <= @closed_at)`);
 
     // Get movements summary
-    const [movements] = await pool.query(
-      'SELECT * FROM cash_movements WHERE cash_register_id = ?',
-      [registerId]
-    );
+    const movementsResult = await pool.request()
+      .input('cash_register_id', sql.Int, registerId)
+      .query('SELECT * FROM cash_movements WHERE cash_register_id = @cash_register_id');
 
     let totalIncomeMovements = 0;
     let totalExpenseMovements = 0;
     let cashSales = 0;
 
-    for (const mov of movements) {
+    for (const mov of movementsResult.recordset) {
       const amount = parseFloat(mov.amount);
       if (mov.type === 'income') {
         totalIncomeMovements += amount;
@@ -93,12 +112,8 @@ const CashRegisterModel = {
     }
 
     // Build sales summary by payment method
-    const salesSummary = {
-      cash: 0,
-      card: 0,
-      transfer: 0
-    };
-    for (const row of salesByMethod) {
+    const salesSummary = { cash: 0, card: 0, transfer: 0 };
+    for (const row of salesByMethodResult.recordset) {
       if (salesSummary.hasOwnProperty(row.payment_method)) {
         salesSummary[row.payment_method] = parseFloat(row.total);
       }
@@ -111,7 +126,7 @@ const CashRegisterModel = {
       opening_amount: parseFloat(register.opening_amount),
       closing_amount: register.closing_amount ? parseFloat(register.closing_amount) : null,
       sales_by_method: salesSummary,
-      total_sales_count: salesCount[0].total_sales,
+      total_sales_count: salesCountResult.recordset[0].total_sales,
       total_income_movements: totalIncomeMovements,
       total_expense_movements: totalExpenseMovements,
       cash_sales: cashSales,
